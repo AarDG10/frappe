@@ -32,17 +32,11 @@ def verify_request():
 		frappe.local.flags.signed_query_string or getattr(frappe.request, "query_string", None)
 	)
 
-	signature_string = "&_signature="
-	if signature_string in query_string:
-		params, given_signature = query_string.split(signature_string)
+	valid_method = frappe.request.method == "GET"
+	valid_request_data = not (frappe.request.form or frappe.request.data)
 
-		computed_signature = _sign_message(params)
-		valid_signature = hmac.compare_digest(given_signature, computed_signature)
-		valid_method = frappe.request.method == "GET"
-		valid_request_data = not (frappe.request.form or frappe.request.data)
-
-		if valid_signature and valid_method and valid_request_data:
-			return True
+	if has_valid_signature(query_string) and valid_method and valid_request_data:
+		return True
 
 	frappe.respond_as_web_page(
 		_("Invalid Link"),
@@ -50,6 +44,12 @@ def verify_request():
 	)
 
 	return False
+
+
+def has_valid_signature(query_string: str) -> bool:
+	"""Check the `_signature` that `get_signed_params` appended to the query string."""
+	params, separator, given_signature = query_string.partition("&_signature=")
+	return bool(separator) and hmac.compare_digest(given_signature, _sign_message(params))
 
 
 def _sign_message(message: str) -> str:

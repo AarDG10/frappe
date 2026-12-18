@@ -162,6 +162,26 @@ class TestNewsletter(TestNewsletterMixin, FrappeTestCase):
 			if email != to_unsubscribe:
 				self.assertTrue(email in recipients)
 
+	def test_unsubscribe_page_post_needs_signed_link(self):
+		from frappe.utils.verified_command import get_signed_params
+		from frappe.www.unsubscribe import get_context
+
+		email, group = emails[0], "_Test Email Group"
+		form = {"user_email": email, group: "on"}
+		self.addCleanup(setattr, frappe.local, "request", getattr(frappe.local, "request", None))
+		self.addCleanup(setattr, frappe.local, "form_dict", frappe.local.form_dict)
+		frappe.local.form_dict = frappe._dict(form)
+
+		def post_unsubscribe(query_string):
+			set_request(method="POST", path="/unsubscribe", query_string=query_string, data=form)
+			get_context(frappe._dict())
+			return frappe.db.get_value(
+				"Email Group Member", {"email": email, "email_group": group}, "unsubscribed"
+			)
+
+		self.assertEqual(post_unsubscribe(f"email={email}&name=x"), 0)
+		self.assertEqual(post_unsubscribe(get_signed_params({"email": email, "name": "x"})), 1)
+
 	def test_schedule_send(self):
 		newsletter = self.send_newsletter(schedule_send=add_days(getdate(), 1))
 		newsletter.db_set("schedule_send", add_days(getdate(), -1))  # Set date in past

@@ -1,6 +1,6 @@
 import frappe
 from frappe.email.doctype.newsletter.newsletter import confirmed_unsubscribe
-from frappe.utils.verified_command import verify_request
+from frappe.utils.verified_command import has_valid_signature, verify_request
 
 no_cache = True
 
@@ -17,10 +17,10 @@ def get_context(context):
 			context.current_group = get_current_groups(title)
 			context.status = "waiting_for_confirmation"
 
-	# Called when form is submitted.
-	elif "user_email" in frappe.form_dict and frappe.request.method == "POST":
+	# Called when form is submitted. The form posts back to the signed link.
+	elif frappe.request.method == "POST" and is_signed_link():
 		context.status = "unsubscribed"
-		email = frappe.form_dict["user_email"]
+		email = frappe.request.args["email"]
 		email_group = get_email_groups(email)
 		for group in email_group:
 			if group.email_group in frappe.form_dict:
@@ -29,6 +29,11 @@ def get_context(context):
 	# Called on Invalid or unsigned request.
 	else:
 		context.status = "invalid"
+
+
+def is_signed_link():
+	query_string = frappe.safe_decode(frappe.request.query_string)
+	return "email" in frappe.request.args and has_valid_signature(query_string)
 
 
 def get_email_groups(user_email):

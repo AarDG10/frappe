@@ -33,7 +33,6 @@
 				<button id="unselect-all-btn"class="small-btn">Unselect All</button>
 				{% endif %}
 				<form method="post">
-					<input type="hidden" name="user_email" value="{{ email }}">
 					<input type="hidden" name="csrf_token" value="{{ frappe.session.csrf_token }}">
 					<!-- Break into columns if there are more than 20 groups -->
 					<div class="checkbox-container {% if email_groups|length > 10 %} row {% endif %}">
