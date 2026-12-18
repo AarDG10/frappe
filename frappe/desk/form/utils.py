@@ -127,11 +127,16 @@ def get_next(
 		.orderby(sort_column, order=order)
 		.orderby(name_column, order=order)
 		.where(composite_condition)
-		.limit(1)
 	)
 
-	if res := query.run(as_list=True):
-		return res[0][0]
+	# get_query applies no permissions here, so keep only the records the user can read
+	page_length = 100
+	start = 0
+	while names := query.limit(page_length).offset(start).run(pluck=True):
+		permitted = set(frappe.get_list(doctype, filters={"name": ("in", names)}, pluck="name"))
+		if next_name := next((name for name in names if name in permitted), None):
+			return next_name
+		start += page_length
 
 	frappe.msgprint(_("No further records"))
 	return None

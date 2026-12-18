@@ -133,3 +133,25 @@ class TestForm(FrappeTestCase):
 				)
 			with self.assertRaises(frappe.PermissionError):
 				get_next("Event", first.name, prev=0, sort_field="not_a_column", filters=filters)
+
+	def test_get_next_skips_records_the_user_cannot_read(self):
+		user = create_user("get-next@example.com", "Desk User")
+		hidden = frappe.get_doc(
+			doctype="Event", subject="Ab", event_type="Private", starts_on="2026-01-01 10:00:00"
+		).insert()
+
+		with set_user(user.name):
+			first, second = (
+				frappe.get_doc(
+					doctype="Event", subject=subject, event_type="Private", starts_on="2026-01-01 10:00:00"
+				).insert()
+				for subject in ("A", "B")
+			)
+			filters = {"name": ["in", [first.name, hidden.name, second.name]]}
+
+			self.assertEqual(
+				get_next(
+					"Event", first.name, prev=0, sort_field="subject", sort_order="asc", filters=filters
+				),
+				second.name,
+			)
